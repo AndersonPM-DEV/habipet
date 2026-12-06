@@ -41,8 +41,17 @@
     addHabitBtn: $('#add-habit-btn'),
     statGrid: $('#stat-grid'),
     metricsSub: $('#metrics-sub'),
+    weekMetrics: $('#week-metrics'),
+    monthMetrics: $('#month-metrics'),
     historyChart: $('#history-chart'),
     breakdown: $('#breakdown'),
+    monthLabel: $('#month-label'),
+    monthSub: $('#month-sub'),
+    nextMonth: $('#next-month'),
+    monthStatGrid: $('#month-stat-grid'),
+    monthCalendar: $('#month-calendar'),
+    monthChart: $('#month-chart'),
+    monthBreakdown: $('#month-breakdown'),
     habitModal: $('#habit-modal'),
     habitModalTitle: $('#habit-modal-title'),
     habitForm: $('#habit-form'),
@@ -83,6 +92,34 @@
     return addDays(d, -day);
   }
 
+  function startOfMonth(date) {
+    const d = startOfDay(date);
+    d.setDate(1);
+    return d;
+  }
+
+  function addMonths(date, amount) {
+    return new Date(date.getFullYear(), date.getMonth() + amount, 1);
+  }
+
+  function daysInMonth(date) {
+    return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  }
+
+  function formatMonth(date) {
+    const name = monthLong.format(date);
+    return name.charAt(0).toUpperCase() + name.slice(1) + ' ' + date.getFullYear();
+  }
+
+  function formatMonthRange(monthStart) {
+    return '1–' + daysInMonth(monthStart) + ' ' + monthShort.format(monthStart).replace('.', '');
+  }
+
+  function formatGoal(value) {
+    if (Number.isInteger(value)) return String(value);
+    return value.toFixed(1).replace('.', ',');
+  }
+
   function diffDays(a, b) {
     return Math.round((startOfDay(b) - startOfDay(a)) / 86400000);
   }
@@ -103,6 +140,7 @@
   }
 
   const monthShort = new Intl.DateTimeFormat('es-ES', { month: 'short' });
+  const monthLong = new Intl.DateTimeFormat('es-ES', { month: 'long' });
   const weekdayLong = new Intl.DateTimeFormat('es-ES', { weekday: 'long' });
 
   function formatShortDate(date) {
@@ -228,6 +266,8 @@
 
   let state = loadState();
   let viewWeekStart = startOfWeek(new Date());
+  let viewMonthStart = startOfMonth(new Date());
+  let viewMode = 'week';
   let lastDayKey = isoDate(todayStart());
   let editingId = null;
   let modalEmoji = EMOJIS[0];
@@ -385,6 +425,83 @@
     return weeks;
   }
 
+  function computeMonthStats(monthStart, isCurrent) {
+    const today = todayStart();
+    const totalDays = daysInMonth(monthStart);
+    let goal = 0;
+    let done = 0;
+    const entries = [];
+
+    state.habits.forEach(function (habit) {
+      const created = startOfDay(parseISO(habit.createdAt));
+      const logs = getLogs(habit.id);
+      let activeDays = 0;
+      let rawDone = 0;
+
+      for (let day = 1; day <= totalDays; day++) {
+        const date = new Date(monthStart.getFullYear(), monthStart.getMonth(), day);
+        if (date < created) continue;
+        if (isCurrent && date > today) continue;
+        activeDays += 1;
+        rawDone += Number(logs[isoDate(date)]) || 0;
+      }
+
+      if (activeDays <= 0) return;
+      const dailyRate = habit.type === 'daily' ? 1 : habit.target / 7;
+      const habitGoal = activeDays * dailyRate;
+      const capped = Math.min(rawDone, habitGoal);
+      goal += habitGoal;
+      done += capped;
+      entries.push({
+        habit: habit,
+        goal: habitGoal,
+        done: rawDone,
+        cappedDone: capped,
+        activeDays: activeDays,
+        pct: habitGoal > 0 ? capped / habitGoal : 0
+      });
+    });
+
+    const endDay = isCurrent ? Math.min(totalDays, today.getDate()) : totalDays;
+    let activeDayCount = 0;
+    let bestStreak = 0;
+    let run = 0;
+    for (let day = 1; day <= endDay; day++) {
+      const key = isoDate(new Date(monthStart.getFullYear(), monthStart.getMonth(), day));
+      const hasActivity = state.habits.some(function (habit) {
+        return ((state.logs[habit.id] || {})[key] || 0) > 0;
+      });
+      if (hasActivity) {
+        activeDayCount += 1;
+        run += 1;
+        bestStreak = Math.max(bestStreak, run);
+      } else {
+        run = 0;
+      }
+    }
+
+    return {
+      goal: goal,
+      done: done,
+      pct: goal > 0 ? done / goal : 0,
+      entries: entries,
+      activeDayCount: activeDayCount,
+      bestStreak: bestStreak
+    };
+  }
+
+  function historyMonths(count) {
+    const current = startOfMonth(todayStart());
+    const months = [];
+    for (let i = count - 1; i >= 0; i--) {
+      const start = addMonths(current, -i);
+      const isCurrent = i === 0;
+      const stats = computeMonthStats(start, isCurrent);
+      months.push({ start: start, isCurrent: isCurrent, stats: stats, pct: stats.goal > 0 ? stats.pct : null });
+    }
+    return months;
+  }
+
   /* ---------- rendering ---------- */
   function esc(value) {
     return String(value).replace(/[&<>"']/g, function (ch) {
@@ -503,10 +620,17 @@
       });
     }
 
-    if (!state.settings.reminders) {
-      items.push({ icon: '🔔', text: 'Activa recordatorios para no perder la racha.', action: 'enable-notifications', label: 'Activar' });
+    const notificationState = getNotificationState();
+    if (state.settings.reminders && notificationState === 'granted') {
+      items.push({ icon: '⏰', text: 'Recordatorio activo a las <strong>' + esc(state.settings.reminderTime) + '</strong>, con la pestaña abierta.' });
+    } else if (notificationState === 'unsupported') {
+      items.push({ icon: '🔔', text: 'Este navegador no soporta notificaciones web.' });
+    } else if (notificationState === 'denied') {
+      items.push({ icon: '🔔', text: 'Las notificaciones están bloqueadas en el navegador.', action: 'enable-notifications', label: 'Revisar' });
+    } else if (notificationState === 'insecure' || notificationState === 'file') {
+      items.push({ icon: '🔔', text: 'Abre la app en localhost o HTTPS para activar notificaciones.', action: 'enable-notifications', label: 'Revisar' });
     } else {
-      items.push({ icon: '⏰', text: 'Recordatorio activo a las <strong>' + esc(state.settings.reminderTime) + '</strong>.' });
+      items.push({ icon: '🔔', text: 'Activa recordatorios para no perder la racha.', action: 'enable-notifications', label: 'Activar' });
     }
 
     return wrapImprovements(items);
@@ -626,6 +750,22 @@
   }
 
   function renderMetrics(stats, isCurrent) {
+    const monthMode = viewMode === 'month';
+    dom.weekMetrics.hidden = monthMode;
+    dom.monthMetrics.hidden = !monthMode;
+    $$('.view-tab').forEach(function (tab) {
+      const active = tab.dataset.action === (monthMode ? 'set-view-month' : 'set-view-week');
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-pressed', String(active));
+    });
+    if (monthMode) {
+      renderMonthMetrics();
+    } else {
+      renderWeekMetrics(stats, isCurrent);
+    }
+  }
+
+  function renderWeekMetrics(stats, isCurrent) {
     const pct = stats.goal > 0 ? Math.round(stats.pct * 100) : 0;
     dom.metricsSub.textContent = isCurrent
       ? 'Avance hasta hoy · meta final: ' + stats.fullGoal + ' registros'
@@ -663,6 +803,123 @@
         '<span class="chart-track"><span class="chart-bar" style="height:' + Math.max(pct, 2) + '%;--bar:' + color + '"></span></span>' +
         '<span class="chart-label">' + label + '</span>' +
         '</button>';
+    }).join('');
+  }
+
+  function renderMonthMetrics() {
+    const today = todayStart();
+    const currentMonth = startOfMonth(today);
+    const isCurrent = sameDay(viewMonthStart, currentMonth);
+    const stats = computeMonthStats(viewMonthStart, isCurrent);
+    const pct = stats.goal > 0 ? Math.round(stats.pct * 100) : 0;
+    const goalText = formatGoal(stats.goal);
+
+    dom.metricsSub.textContent = isCurrent
+      ? 'Avance del mes hasta hoy · meta final: ' + goalText + ' registros'
+      : 'Resultado final del mes';
+    dom.monthLabel.textContent = isCurrent ? 'Este mes' : formatMonth(viewMonthStart);
+    dom.monthSub.textContent = formatMonthRange(viewMonthStart) + (isCurrent ? ' · en curso' : '');
+    dom.nextMonth.disabled = isCurrent;
+
+    dom.monthStatGrid.innerHTML = [
+      statCard('✅', 'Completados', String(stats.done), 'de ' + goalText + ' del mes'),
+      statCard('📈', 'Cumplimiento', pct + '%', stats.goal > 0 ? 'meta mensual ' + goalText : 'sin datos'),
+      statCard('🗓️', 'Días activos', String(stats.activeDayCount), 'con al menos un registro'),
+      statCard('🔥', 'Mejor racha', String(stats.bestStreak), 'días seguidos')
+    ].join('');
+
+    renderMonthCalendar(isCurrent);
+    renderMonthChart();
+    renderMonthBreakdown(stats);
+  }
+
+  function renderMonthCalendar(isCurrent) {
+    const today = todayStart();
+    const totalDays = daysInMonth(viewMonthStart);
+    const offset = (viewMonthStart.getDay() + 6) % 7;
+    let html = DAY_LABELS.map(function (label) {
+      return '<span class="month-dow" role="columnheader">' + label + '</span>';
+    }).join('');
+
+    for (let i = 0; i < offset; i++) {
+      html += '<span class="month-day is-blank" aria-hidden="true"></span>';
+    }
+
+    for (let day = 1; day <= totalDays; day++) {
+      const date = new Date(viewMonthStart.getFullYear(), viewMonthStart.getMonth(), day);
+      const key = isoDate(date);
+      const isFuture = date > today;
+      let active = 0;
+      let done = 0;
+      if (!isFuture) {
+        state.habits.forEach(function (habit) {
+          const created = startOfDay(parseISO(habit.createdAt));
+          if (date < created) return;
+          active += 1;
+          done += Number((state.logs[habit.id] || {})[key]) || 0;
+        });
+      }
+
+      const ratio = active > 0 ? Math.min(1, done / active) : 0;
+      let level = 0;
+      if (active > 0 && done > 0) {
+        level = ratio >= 0.999 ? 4 : ratio >= 0.66 ? 3 : ratio >= 0.34 ? 2 : 1;
+      }
+
+      const classes = ['month-day', 'level-' + level];
+      if (isFuture) classes.push('is-future');
+      if (sameDay(date, today)) classes.push('is-today');
+      const dayName = weekdayLong.format(date);
+      let title;
+      if (isFuture) {
+        title = day + ' ' + monthShort.format(date).replace('.', '') + ' · día futuro';
+      } else if (active === 0) {
+        title = day + ' ' + monthShort.format(date).replace('.', '') + ' · sin hábitos activos';
+      } else {
+        title = day + ' ' + monthShort.format(date).replace('.', '') + ' · ' + done + ' registro' + (done === 1 ? '' : 's') + ' · ' + active + ' hábito' + (active === 1 ? '' : 's') + ' activo' + (active === 1 ? '' : 's');
+      }
+
+      html += '<div class="' + classes.join(' ') + '" role="gridcell"' +
+        ' title="' + esc(dayName + ' ' + title) + '" aria-label="' + esc(dayName + ' ' + title) + '">' +
+        '<span class="month-day-num">' + day + '</span>' +
+        (done > 0 ? '<span class="month-day-count">' + done + '</span>' : '') +
+        '</div>';
+    }
+
+    dom.monthCalendar.innerHTML = html;
+  }
+
+  function renderMonthChart() {
+    const months = historyMonths(6);
+    dom.monthChart.innerHTML = months.map(function (month) {
+      const pct = month.pct === null ? 0 : Math.round(month.pct * 100);
+      const mood = month.pct === null ? 'idle' : moodFor(month.pct);
+      const color = 'var(--' + mood + ')';
+      const label = monthShort.format(month.start).replace('.', '');
+      const title = formatMonth(month.start) + ': ' + (month.pct === null ? 'sin datos' : pct + '%');
+      return '<button class="chart-col' + (month.isCurrent ? ' current' : '') + (month.pct === null ? ' empty' : '') + '"' +
+        ' type="button" data-action="goto-month" data-date="' + isoDate(month.start) + '"' +
+        ' title="' + esc(title) + '" aria-label="' + esc(title) + ' · abrir mes">' +
+        '<span class="chart-track"><span class="chart-bar" style="height:' + Math.max(pct, 2) + '%;--bar:' + color + '"></span></span>' +
+        '<span class="chart-label">' + label + '</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  function renderMonthBreakdown(stats) {
+    if (!stats.entries.length) {
+      dom.monthBreakdown.innerHTML = '<p class="break-empty">No hay hábitos activos este mes.</p>';
+      return;
+    }
+
+    dom.monthBreakdown.innerHTML = stats.entries.map(function (entry) {
+      const pct = Math.round(entry.pct * 100);
+      return '<div class="break-row" style="--hcolor:' + esc(entry.habit.color) + '">' +
+        '<span class="break-emoji">' + esc(entry.habit.emoji) + '</span>' +
+        '<span class="break-name" title="' + esc(entry.habit.name) + '">' + esc(entry.habit.name) + '</span>' +
+        '<span class="break-track"><span class="break-fill" style="width:' + (entry.pct * 100) + '%"></span></span>' +
+        '<span class="break-pct">' + pct + '%</span>' +
+        '</div>';
     }).join('');
   }
 
@@ -815,7 +1072,7 @@
 
   function openSettings() {
     dom.petNameInput.value = state.pet.name || 'Mochi';
-    dom.remindersCheck.checked = !!state.settings.reminders;
+    dom.remindersCheck.checked = !!state.settings.reminders && getNotificationState() === 'granted';
     dom.reminderTime.value = state.settings.reminderTime || '20:00';
     updatePermissionStatus();
     openModal(dom.settingsModal);
@@ -825,22 +1082,60 @@
     closeModal(dom.settingsModal);
   }
 
+  function getNotificationState() {
+    if (!('Notification' in window)) return 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    if (Notification.permission === 'granted') return 'granted';
+    if (!window.isSecureContext) return 'insecure';
+    if (location.protocol === 'file:') return 'file';
+    return 'default';
+  }
+
+  function notificationFailureMessage() {
+    const notificationState = getNotificationState();
+    if (notificationState === 'unsupported') return 'Este navegador no soporta notificaciones web.';
+    if (notificationState === 'insecure') return 'Abre la app en localhost o HTTPS para activar notificaciones.';
+    if (notificationState === 'file') return 'Abre la app con localhost o HTTPS: con file:// el permiso de notificaciones no es fiable.';
+    if (notificationState === 'denied') return 'Notificaciones bloqueadas. Desbloquéalas en los ajustes del navegador.';
+    return 'No se concedió permiso para mostrar notificaciones.';
+  }
+
   function updatePermissionStatus() {
+    const notificationState = getNotificationState();
     let text = 'Permiso de notificaciones: no solicitado.';
-    if (!('Notification' in window)) {
-      text = 'Este navegador no soporta notificaciones.';
-    } else if (Notification.permission === 'granted') {
-      text = 'Permiso de notificaciones: concedido ✅';
-    } else if (Notification.permission === 'denied') {
-      text = 'Permiso de notificaciones: bloqueado. Cámbialo en los ajustes del navegador.';
+    let tone = '';
+
+    if (notificationState === 'unsupported') {
+      text = 'Este navegador no soporta notificaciones web.';
+      tone = 'is-warn';
+    } else if (notificationState === 'insecure') {
+      text = 'Abre la app en localhost o HTTPS para activar notificaciones.';
+      tone = 'is-warn';
+    } else if (notificationState === 'file') {
+      text = 'Abre la app con localhost o HTTPS: con file:// el permiso no es fiable.';
+      tone = 'is-warn';
+    } else if (notificationState === 'denied') {
+      text = 'Permiso bloqueado. Desbloquéalo en los ajustes del navegador.';
+      tone = 'is-warn';
+    } else if (notificationState === 'granted') {
+      text = state.settings.reminders
+        ? 'Permiso concedido · recordatorio diario a las ' + (state.settings.reminderTime || '20:00') + ' con la pestaña abierta.'
+        : 'Permiso concedido. Activa el interruptor para recibir recordatorios.';
+      tone = 'is-ok';
+    } else {
+      text = 'Permiso no solicitado. Guarda los ajustes o pulsa "Probar notificación" para pedirlo.';
     }
+
     dom.permissionStatus.textContent = text;
+    dom.permissionStatus.classList.toggle('is-ok', tone === 'is-ok');
+    dom.permissionStatus.classList.toggle('is-warn', tone === 'is-warn');
+    dom.remindersCheck.disabled = notificationState === 'unsupported' || notificationState === 'insecure' || notificationState === 'file';
   }
 
   function requestNotifications() {
-    if (!('Notification' in window)) return Promise.resolve(false);
-    if (Notification.permission === 'granted') return Promise.resolve(true);
-    if (Notification.permission === 'denied') return Promise.resolve(false);
+    const notificationState = getNotificationState();
+    if (notificationState === 'granted') return Promise.resolve(true);
+    if (notificationState !== 'default') return Promise.resolve(false);
     try {
       return Notification.requestPermission().then(function (permission) {
         return permission === 'granted';
@@ -861,15 +1156,23 @@
   }
 
   function enableRemindersFromSuggestion() {
+    const notificationState = getNotificationState();
+    if (notificationState === 'unsupported' || notificationState === 'denied' || notificationState === 'insecure' || notificationState === 'file') {
+      openSettings();
+      updatePermissionStatus();
+      toast(notificationFailureMessage());
+      return;
+    }
     requestNotifications().then(function (granted) {
       if (!granted) {
         updatePermissionStatus();
-        toast('Activa los permisos de notificación en tu navegador.');
+        toast(notificationFailureMessage());
         return;
       }
       state.settings.reminders = true;
       saveState();
       render();
+      updatePermissionStatus();
       toast('Recordatorios activos a las ' + state.settings.reminderTime + '.');
     });
   }
@@ -878,11 +1181,11 @@
     requestNotifications().then(function (granted) {
       updatePermissionStatus();
       if (!granted) {
-        toast('No hay permiso para mostrar notificaciones.');
+        toast(notificationFailureMessage());
         return;
       }
-      showNotification('HabiPet 🐾', 'Así se verán tus recordatorios. ¡A cuidar la racha!');
-      toast('Notificación enviada. Si no la ves, revisa los permisos.');
+      const shown = showNotification('HabiPet 🐾', 'Así se verán tus recordatorios. ¡A cuidar la racha!');
+      toast(shown ? 'Notificación enviada. Si no la ves, revisa los permisos.' : 'El navegador no pudo mostrar la notificación.');
     });
   }
 
@@ -907,11 +1210,23 @@
     }
   }
 
+  function setViewMode(mode) {
+    if (mode === viewMode) return;
+    viewMode = mode;
+    if (mode === 'month') {
+      viewWeekStart = startOfWeek(todayStart());
+      viewMonthStart = startOfMonth(todayStart());
+    }
+    render();
+  }
+
   function clearData() {
     if (!window.confirm('¿Borrar TODOS los hábitos, registros y ajustes? Esta acción no se puede deshacer.')) return;
     try { localStorage.removeItem(STORAGE_KEY); } catch (err) { /* ignore */ }
     state = emptyState();
     viewWeekStart = startOfWeek(new Date());
+    viewMonthStart = startOfMonth(new Date());
+    viewMode = 'week';
     closeSettings();
     closeHabitModal();
     saveState();
@@ -921,19 +1236,42 @@
 
   function handleAction(action, el) {
     if (action === 'prev-week') {
+      viewMode = 'week';
       viewWeekStart = addDays(viewWeekStart, -7);
       render();
     } else if (action === 'next-week') {
+      viewMode = 'week';
       const current = startOfWeek(new Date());
       if (viewWeekStart < current) {
         viewWeekStart = addDays(viewWeekStart, 7);
         render();
       }
     } else if (action === 'this-week') {
+      viewMode = 'week';
       viewWeekStart = startOfWeek(new Date());
       render();
     } else if (action === 'goto-week') {
+      viewMode = 'week';
       viewWeekStart = startOfWeek(parseISO(el.dataset.date));
+      render();
+    } else if (action === 'set-view-week') {
+      setViewMode('week');
+    } else if (action === 'set-view-month') {
+      setViewMode('month');
+    } else if (action === 'prev-month') {
+      viewMonthStart = addMonths(viewMonthStart, -1);
+      render();
+    } else if (action === 'next-month') {
+      const current = startOfMonth(new Date());
+      if (viewMonthStart < current) {
+        viewMonthStart = addMonths(viewMonthStart, 1);
+        render();
+      }
+    } else if (action === 'this-month') {
+      viewMonthStart = startOfMonth(new Date());
+      render();
+    } else if (action === 'goto-month') {
+      viewMonthStart = startOfMonth(parseISO(el.dataset.date));
       render();
     } else if (action === 'toggle-day') {
       toggleDay(el.dataset.id, el.dataset.date, el);
@@ -1051,23 +1389,35 @@
     const name = dom.petNameInput.value.trim() || 'Mochi';
     const wantsReminders = dom.remindersCheck.checked;
     const time = dom.reminderTime.value || '20:00';
-    const apply = function (reminders) {
+    const save = function (reminders) {
       state.pet.name = name;
       state.settings.reminders = reminders;
       state.settings.reminderTime = time;
       saveState();
+    };
+
+    if (!wantsReminders) {
+      save(false);
       closeSettings();
       render();
       toast('Ajustes guardados.');
-    };
-    if (wantsReminders) {
-      requestNotifications().then(function (granted) {
-        if (!granted) toast('Sin permiso del navegador no se pueden mostrar recordatorios.');
-        apply(granted);
-      });
-    } else {
-      apply(false);
+      return;
     }
+
+    requestNotifications().then(function (granted) {
+      if (!granted) {
+        save(false);
+        dom.remindersCheck.checked = false;
+        updatePermissionStatus();
+        render();
+        toast(notificationFailureMessage());
+        return;
+      }
+      save(true);
+      closeSettings();
+      render();
+      toast('Ajustes guardados. Recordatorio a las ' + time + '.');
+    });
   });
 
   window.addEventListener('storage', function (event) {

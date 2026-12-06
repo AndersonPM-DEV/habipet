@@ -1,6 +1,6 @@
 # AGENTS.md
 
-HabiPet is a zero-dependency static habit tracker + virtual pet in this directory (`index.html`, `styles.css`, `app.js`). There is no package manager, build step, bundler, test suite, CI, or git repository. Keep it dependency-free unless explicitly asked otherwise.
+HabiPet is a zero-dependency static habit tracker + virtual pet in this directory (`index.html`, `styles.css`, `app.js`). There is no package manager, build step, bundler, test suite, or CI. It is a git repository tracked on GitHub (`AndersonPM-DEV/habipet`, branch `main`); keep the working tree clean and commit doc/code changes together. Keep it dependency-free unless explicitly asked otherwise.
 
 ## Run and verify
 
@@ -21,7 +21,9 @@ HabiPet is a zero-dependency static habit tracker + virtual pet in this director
 - Scoring: completed weeks use `fullGoalForWeek`; the current week uses pace-scaled `effectiveGoalForWeek` (elapsed days) so the pet can be healthy midweek. Pet bands are `>=80%` happy, `>=50%` care, `>=30%` sick, else urgent. The 3-habit cap is intentional.
 - The pet is inline SVG in `index.html`; mood is driven by `data-mood` plus CSS display rules for eye/mouth groups. Adding a mood requires coordinated changes in `BANDS`, `ariaMood`, the SVG groups, and `styles.css`.
 - Past weeks are read-only for day toggles. `viewWeekStart` is in-memory and resets to the current week on reload. Editing/deleting habits is still allowed while viewing a past week.
-- Notifications use the browser `Notification` API and are checked every 30s only while the tab is open (`reminderTick`). There is no service worker or push backend; keep docs and UI honest about that.
+- `viewMode` (`'week'` | `'month'`) and `viewMonthStart` are in-memory. `renderMetrics` toggles `#week-metrics` / `#month-metrics`; monthly rendering lives in `renderMonthMetrics`, `renderMonthCalendar`, `renderMonthChart`, and `renderMonthBreakdown`. Switching to month resets `viewWeekStart` to the current week, and the pet stays tied to the current week.
+- Monthly scoring (`computeMonthStats`) uses only active days up to today for the current month: daily habits = 1 per active day, weekly habits = `target × activeDays / 7` (decimals are kept internally and formatted with `formatGoal`). The month calendar visualizes activity volume, not compliance. `historyMonths(6)` feeds the monthly chart.
+- Notifications use the browser `Notification` API and are checked every 30s only while the tab is open (`reminderTick`). There is no service worker or push backend; keep docs and UI honest about that. `getNotificationState()` distinguishes unsupported / denied / granted / insecure / file / default, and the settings UI disables reminders when notifications cannot work. Permission is only reliable on `localhost` or HTTPS.
 - First load with no storage seeds 3 demo habits and 4 prior weeks via `buildSeedState()`. "Borrar datos" persists an empty state, so seeding only happens in a truly fresh browser.
 - UI copy is Spanish; code identifiers and comments are English.
 

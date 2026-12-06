@@ -141,29 +141,69 @@
       </section>
 
       <section class="card metrics-card">
-        <div class="section-head">
+        <div class="section-head metrics-head">
           <div>
             <h2>Métricas</h2>
             <p class="section-sub" id="metrics-sub">Tu progreso de la semana</p>
           </div>
-          <span class="legend" title="Umbrales de salud de la mascota">
-            <i class="dot dot-happy"></i>80%+
-            <i class="dot dot-care"></i>50%
-            <i class="dot dot-sick"></i>30%
-            <i class="dot dot-urgent"></i>&lt;30%
-          </span>
-        </div>
-        <div class="stat-grid" id="stat-grid"></div>
-        <div class="chart-block">
-          <div class="chart-head">
-            <h3>Últimas 8 semanas</h3>
-            <span class="muted">Toca una barra para revisarla</span>
+          <div class="metrics-tools">
+            <div class="view-toggle" role="group" aria-label="Periodo de las métricas">
+              <button class="view-tab is-active" type="button" data-action="set-view-week" aria-pressed="true">Semana</button>
+              <button class="view-tab" type="button" data-action="set-view-month" aria-pressed="false">Mes</button>
+            </div>
+            <span class="legend" title="Umbrales de salud de la mascota">
+              <i class="dot dot-happy"></i>80%+
+              <i class="dot dot-care"></i>50%
+              <i class="dot dot-sick"></i>30%
+              <i class="dot dot-urgent"></i>&lt;30%
+            </span>
           </div>
-          <div class="chart" id="history-chart"></div>
         </div>
-        <div class="breakdown-block">
-          <h3>Desglose por hábito</h3>
-          <div id="breakdown" class="breakdown"></div>
+
+        <div id="week-metrics">
+          <div class="stat-grid" id="stat-grid"></div>
+          <div class="chart-block">
+            <div class="chart-head">
+              <h3>Últimas 8 semanas</h3>
+              <span class="muted">Toca una barra para revisarla</span>
+            </div>
+            <div class="chart" id="history-chart"></div>
+          </div>
+          <div class="breakdown-block">
+            <h3>Desglose por hábito</h3>
+            <div id="breakdown" class="breakdown"></div>
+          </div>
+        </div>
+
+        <div id="month-metrics" hidden>
+          <div class="month-nav">
+            <button class="icon-btn" type="button" data-action="prev-month" aria-label="Mes anterior">‹</button>
+            <button class="month-pill" type="button" data-action="this-month" title="Volver al mes actual">
+              <span id="month-label">Este mes</span>
+              <span class="week-sub" id="month-sub"></span>
+            </button>
+            <button class="icon-btn" id="next-month" type="button" data-action="next-month" aria-label="Mes siguiente">›</button>
+          </div>
+          <p class="month-note">La mascota refleja tu semana actual. El calendario es de solo lectura y muestra actividad, no cumplimiento semanal.</p>
+          <div class="stat-grid month-stat-grid" id="month-stat-grid"></div>
+          <div class="chart-block">
+            <div class="chart-head">
+              <h3>Calendario del mes</h3>
+              <span class="muted">Registros por día</span>
+            </div>
+            <div class="month-calendar" id="month-calendar" role="grid" aria-label="Actividad diaria del mes"></div>
+          </div>
+          <div class="chart-block">
+            <div class="chart-head">
+              <h3>Últimos 6 meses</h3>
+              <span class="muted">Toca una barra para revisarla</span>
+            </div>
+            <div class="chart" id="month-chart"></div>
+          </div>
+          <div class="breakdown-block">
+            <h3>Desglose mensual</h3>
+            <div id="month-breakdown" class="breakdown"></div>
+          </div>
         </div>
       </section>
     </div>
@@ -236,7 +276,8 @@
             <label for="reminder-time">Hora del recordatorio</label>
             <input type="time" id="reminder-time" value="20:00" />
           </div>
-          <p class="permission" id="permission-status">Permiso de notificaciones: —</p>
+          <p class="permission" id="permission-status" aria-live="polite">Permiso de notificaciones: —</p>
+          <p class="hint" id="notification-hint">Los recordatorios solo llegan con esta pestaña abierta. En iPhone, añade la app a la pantalla de inicio para recibirlos.</p>
           <button type="button" class="btn btn-soft" data-action="test-notification">Probar notificación</button>
         </fieldset>
 
