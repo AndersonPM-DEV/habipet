@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="HabiPet: sigue hasta 3 hábitos semanales, revisa tus métricas y mantén saludable a tu mascota." />
+  <title>HabiPet · Hábitos y mascota</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐾</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" data-action="this-week" aria-label="HabiPet, ir a la semana actual">
+      <span class="brand-mark">🐾</span>
+      <span class="brand-text"><strong>HabiPet</strong><small>Hábitos que alimentan</small></span>
+    </a>
+    <nav class="week-nav" aria-label="Navegación por semanas">
+      <button class="icon-btn" data-action="prev-week" aria-label="Semana anterior">‹</button>
+      <button class="week-pill" data-action="this-week" title="Volver a la semana actual">
+        <span id="week-label">Esta semana</span>
+        <span id="week-sub" class="week-sub"></span>
+      </button>
+      <button class="icon-btn" id="next-week" data-action="next-week" aria-label="Semana siguiente">›</button>
+    </nav>
+    <button class="icon-btn ghost" data-action="open-settings" aria-label="Ajustes" title="Ajustes">⚙️</button>
+  </header>
+
+  <main class="layout">
+    <section class="card pet-card" id="pet-card" data-mood="idle" aria-labelledby="pet-name">
+      <div class="pet-head">
+        <div>
+          <p class="eyebrow">Tu mascota</p>
+          <h1 id="pet-name">Mochi</h1>
+        </div>
+        <span class="status-pill" id="status-pill">Cargando…</span>
+      </div>
+
+      <div class="pet-visual">
+        <div class="pet-stage" id="pet-stage" data-mood="idle">
+          <div class="pet-aura" aria-hidden="true"></div>
+          <svg class="pet-svg" viewBox="0 0 220 210" role="img" aria-labelledby="pet-svg-title">
+            <title id="pet-svg-title">Mascota</title>
+            <defs>
+              <linearGradient id="bodyGrad" x1="0" y1="0" x2="0.2" y2="1">
+                <stop offset="0" class="grad-light" />
+                <stop offset="1" class="grad-body" />
+              </linearGradient>
+            </defs>
+            <ellipse class="pet-shadow" cx="110" cy="195" rx="56" ry="8" />
+            <g class="pet-bob">
+              <path class="pet-body" d="M110 28C150 28 176 63 176 106c0 45-29 72-66 72s-66-27-66-72c0-43 26-78 66-78Z" />
+              <ellipse class="pet-belly" cx="110" cy="154" rx="43" ry="25" />
+              <path class="pet-shine" d="M75 64c6-13 18-22 31-25" />
+              <g class="pet-sprout">
+                <path class="sprout-stem" d="M110 30V14" />
+                <path class="sprout-leaf" d="M110 14c-2-7-10-9-16-5 2 7 10 10 16 5Z" />
+                <path class="sprout-leaf" d="M110 14c2-7 10-9 16-5-2 7-10 10-16 5Z" />
+              </g>
+
+              <g class="eyes eyes-normal">
+                <circle cx="86" cy="101" r="8" />
+                <circle cx="134" cy="101" r="8" />
+                <circle class="eye-shine" cx="88.5" cy="98" r="2.6" />
+                <circle class="eye-shine" cx="136.5" cy="98" r="2.6" />
+              </g>
+              <g class="eyes eyes-happy">
+                <path d="M78 103q8-10 16 0" />
+                <path d="M126 103q8-10 16 0" />
+              </g>
+              <g class="eyes eyes-sick">
+                <path d="M78 98q8 7 16 3" />
+                <path d="M126 101q8-4 16-3" />
+              </g>
+              <g class="eyes eyes-urgent">
+                <path d="M80 94l13 13M93 94l-13 13" />
+                <path d="M127 94l13 13M140 94l-13 13" />
+              </g>
+              <g class="eyes eyes-idle">
+                <path d="M78 102q8 7 16 0" />
+                <path d="M126 102q8 7 16 0" />
+              </g>
+
+              <g class="mouth mouth-smile"><path d="M97 131q13 14 26 0" /></g>
+              <g class="mouth mouth-flat"><path d="M99 136h22" /></g>
+              <g class="mouth mouth-frown"><path d="M97 141q13-12 26 0" /></g>
+              <g class="mouth mouth-open">
+                <ellipse cx="110" cy="138" rx="10" ry="8" />
+                <ellipse class="tongue" cx="110" cy="142" rx="5" ry="3" />
+              </g>
+              <g class="mouth mouth-idle"><circle cx="110" cy="136" r="5" /></g>
+
+              <ellipse class="cheek" cx="72" cy="124" rx="9" ry="5" />
+              <ellipse class="cheek" cx="148" cy="124" rx="9" ry="5" />
+
+              <path class="pet-sweat" d="M165 92c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z" />
+              <text class="pet-icon pet-icon-happy" x="172" y="58">✨</text>
+              <text class="pet-icon pet-icon-sick" x="168" y="60">🌡️</text>
+              <text class="pet-icon pet-icon-urgent" x="168" y="60">🚨</text>
+              <text class="pet-icon pet-icon-idle" x="168" y="60">💤</text>
+            </g>
+          </svg>
+          <div class="pet-food" aria-hidden="true">🍎</div>
+        </div>
+
+        <div class="score-ring" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="50" />
+            <circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="50" />
+          </svg>
+          <div class="score-text">
+            <strong id="score-pct">—</strong>
+            <span id="score-sub">esta semana</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pet-mini-stats">
+        <div class="mini-stat"><span>🍎 Snacks</span><strong id="snack-count">0</strong></div>
+        <div class="mini-stat"><span>🔥 Racha</span><strong id="streak-count">0</strong></div>
+      </div>
+
+      <div class="improvements">
+        <h2 class="improvements-title">✨ Acciones de mejora</h2>
+        <div id="improvements-list"></div>
+      </div>
+    </section>
+
+    <div class="right-col">
+      <section class="card habits-card">
+        <div class="section-head">
+          <div>
+            <h2>Tus hábitos</h2>
+            <p id="habit-count" class="section-sub">0 de 3 cupos</p>
+          </div>
+          <button class="btn btn-primary" id="add-habit-btn" data-action="add-habit">+ Nuevo hábito</button>
+        </div>
+        <div id="habits-list" class="habits-list"></div>
+      </section>
+
+      <section class="card metrics-card">
+        <div class="section-head">
+          <div>
+            <h2>Métricas</h2>
+            <p class="section-sub" id="metrics-sub">Tu progreso de la semana</p>
+          </div>
+          <span class="legend" title="Umbrales de salud de la mascota">
+            <i class="dot dot-happy"></i>80%+
+            <i class="dot dot-care"></i>50%
+            <i class="dot dot-sick"></i>30%
+            <i class="dot dot-urgent"></i>&lt;30%
+          </span>
+        </div>
+        <div class="stat-grid" id="stat-grid"></div>
+        <div class="chart-block">
+          <div class="chart-head">
+            <h3>Últimas 8 semanas</h3>
+            <span class="muted">Toca una barra para revisarla</span>
+          </div>
+          <div class="chart" id="history-chart"></div>
+        </div>
+        <div class="breakdown-block">
+          <h3>Desglose por hábito</h3>
+          <div id="breakdown" class="breakdown"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="habit-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="habit-modal-title">
+      <div class="modal-head">
+        <h2 id="habit-modal-title">Nuevo hábito</h2>
+        <button class="icon-btn ghost" type="button" data-action="close-habit-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="habit-form" novalidate>
+        <label class="field">
+          <span>Nombre del hábito</span>
+          <input id="habit-name" name="name" type="text" maxlength="42" required placeholder="Ej. Beber 2L de agua" autocomplete="off" />
+        </label>
+
+        <fieldset class="field">
+          <legend>Icono</legend>
+          <div class="emoji-grid" id="emoji-grid"></div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>Frecuencia</legend>
+          <div class="segmented">
+            <label class="seg-option"><input type="radio" name="type" value="daily" checked /><span>Diario</span></label>
+            <label class="seg-option"><input type="radio" name="type" value="weekly" /><span>N veces / semana</span></label>
+          </div>
+        </fieldset>
+
+        <label class="field" id="weekly-count-field" hidden>
+          <span>Veces por semana</span>
+          <input id="weekly-count" type="number" min="1" max="7" value="3" inputmode="numeric" />
+        </label>
+
+        <fieldset class="field">
+          <legend>Color</legend>
+          <div class="color-grid" id="color-grid"></div>
+        </fieldset>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="delete-habit-btn" data-action="delete-habit" hidden>Eliminar</button>
+          <button type="submit" class="btn btn-primary">Guardar hábito</button>
+        </div>
+        <p class="hint">Puedes tener máximo 3 hábitos: la mascota solo puede cuidar de lo que de verdad puedes sostener.</p>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settings-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <h2 id="settings-title">Ajustes</h2>
+        <button class="icon-btn ghost" type="button" data-action="close-settings" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="settings-form">
+        <label class="field">
+          <span>Nombre de tu mascota</span>
+          <input id="pet-name-input" type="text" maxlength="20" autocomplete="off" />
+        </label>
+
+        <fieldset class="field">
+          <legend>Recordatorios</legend>
+          <label class="switch-row">
+            <input type="checkbox" id="reminders-check" />
+            <span class="switch" aria-hidden="true"></span>
+            <span class="switch-text">Avisarme si no he completado mis hábitos</span>
+          </label>
+          <div class="time-row">
+            <label for="reminder-time">Hora del recordatorio</label>
+            <input type="time" id="reminder-time" value="20:00" />
+          </div>
+          <p class="permission" id="permission-status">Permiso de notificaciones: —</p>
+          <button type="button" class="btn btn-soft" data-action="test-notification">Probar notificación</button>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>Datos</legend>
+          <p class="hint">Todo se guarda solo en este navegador (localStorage). Nada se envía a un servidor.</p>
+          <button type="button" class="btn btn-danger" data-action="clear-data">Borrar todos los datos</button>
+        </fieldset>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Guardar ajustes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="true"></div>
+  <div class="sr-only" id="live-region" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
