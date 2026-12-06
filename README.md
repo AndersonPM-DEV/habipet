@@ -2,6 +2,8 @@
 
 Aplicación web de seguimiento de hábitos con métricas y una mascota virtual que refleja tu constancia semanal.
 
+**Demo en vivo:** <https://andersonpm-dev.github.io/habipet/> (HTTPS, ideal para probar las notificaciones).
+
 Sin backend, sin dependencias y sin build: HTML + CSS + JavaScript puro. Los datos se guardan en `localStorage`.
 
 ## Cómo abrirla
